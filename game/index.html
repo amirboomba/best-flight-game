@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ridge Runner: Courier Flight</title>
+<style>
+  :root {
+    --cyan: #8ff4ff;
+    --gold: #ffce73;
+    --green: #64e0b0;
+    --ink: #071722;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fb7d8; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  #overlay { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .panel {
+    pointer-events: auto;
+    width: min(760px, calc(100vw - 40px));
+    background: linear-gradient(180deg, rgba(10,24,36,.92), rgba(7,16,26,.86));
+    color: #eef6ff;
+    border: 1px solid rgba(143,244,255,.35);
+    box-shadow: 0 22px 70px rgba(0,0,0,.45), inset 0 0 60px rgba(60,160,220,.08);
+    padding: 28px 32px 24px;
+    border-radius: 14px;
+    backdrop-filter: blur(5px);
+  }
+  .panel h1 { margin: 0 0 4px; font-size: 44px; letter-spacing: .08em; color: #f7fbff; text-shadow: 0 0 24px rgba(143,244,255,.35); }
+  .panel .tag { margin: 0 0 18px; color: var(--cyan); font-size: 14px; letter-spacing: .22em; text-transform: uppercase; }
+  .panel p { margin: 8px 0; line-height: 1.45; color: #dcecf8; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin: 16px 0 18px; font-size: 15px; }
+  .k { color: var(--gold); font-weight: 700; }
+  .btn {
+    display: inline-block; margin-top: 12px; background: linear-gradient(180deg, #ffd07c, #eda33b);
+    color: #241704; font-weight: 800; border: 0; padding: 13px 22px; border-radius: 8px;
+    font-size: 16px; cursor: pointer; letter-spacing: .06em; box-shadow: 0 6px 20px rgba(237,163,59,.25);
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .small { margin-top: 10px; font-size: 13px; color: #9bb5c8; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Instrument panel: lit glass readouts over the live world. */
+  #hud { position: fixed; inset: 0; display: none; pointer-events: none; color: var(--cyan);
+         font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(110,230,255,.55); }
+  .glass { background: linear-gradient(180deg, rgba(6,24,35,.72), rgba(4,15,24,.55));
+           border: 1px solid rgba(143,244,255,.3); border-radius: 10px;
+           box-shadow: 0 0 24px rgba(40,160,210,.14), inset 0 0 18px rgba(70,190,230,.09); }
+  .readout { position: absolute; padding: 10px 14px 8px; min-width: 128px; }
+  .readout .label { font-size: 10px; letter-spacing: .24em; color: #7fc4d8; }
+  .readout .num { font-size: 40px; line-height: .95; font-weight: 700; letter-spacing: .02em; }
+  .readout .unit { font-size: 11px; color: #9fd6e5; letter-spacing: .12em; }
+  #iasBox { top: 22px; left: 24px; }
+  #altBox { top: 136px; left: 24px; }
+  #vsi { font-size: 13px; margin-top: 4px; color: var(--green); }
+  #compass { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); text-align: center; padding: 8px 24px 6px; }
+  #hdg { font-size: 34px; font-weight: 700; letter-spacing: .1em; }
+  #compass .ticks { font-size: 10px; letter-spacing: .35em; color: #8fd0e3; margin-top: 2px; }
+  #missionBox { position: absolute; top: 22px; right: 24px; text-align: right; padding: 10px 14px; min-width: 190px; }
+  #mission { font-size: 16px; font-weight: 700; letter-spacing: .08em; color: var(--gold); }
+  #ringCount { font-size: 11px; color: #9fd6e5; margin-top: 4px; letter-spacing: .18em; }
+  #viewLabel { font-size: 11px; color: var(--green); margin-top: 4px; letter-spacing: .18em; }
+  #horizon { position: absolute; left: 26px; top: 50%; width: 132px; height: 132px; margin-top: -66px;
+             border-radius: 50%; overflow: hidden; border: 2px solid rgba(143,244,255,.45);
+             box-shadow: 0 0 22px rgba(60,180,230,.2), inset 0 0 20px rgba(0,0,0,.45); }
+  #horizonDial { position: absolute; inset: -70px; background:
+      linear-gradient(180deg, #4ba7d8 0%, #9ed8f2 48%, #f0d7a4 50%, #6d8f61 52%, #355a45 100%);
+      transition: transform .08s linear; }
+  #horizon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 74px; height: 1px;
+      background: var(--gold); transform: translate(-50%,-50%); box-shadow: 0 0 8px var(--gold); }
+  #horizon .cross { position: absolute; left: 50%; top: 50%; width: 1px; height: 54px; background: rgba(255,255,255,.55);
+      transform: translate(-50%,-50%); }
+  #bars { position: absolute; left: 24px; bottom: 24px; padding: 10px 14px; width: 210px; }
+  .barrow { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 10px; letter-spacing: .16em; }
+  .barrow span:first-child { width: 58px; color: #9fd6e5; }
+  .track { flex: 1; height: 7px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 4px; background: var(--gold); box-shadow: 0 0 10px currentColor; }
+  #fuelFill { background: var(--green); }
+  #throttleVal { width: 34px; text-align: right; color: var(--gold); }
+  #reticle { position: absolute; left: 50%; top: 52%; width: 46px; height: 46px; transform: translate(-50%,-50%);
+             border: 1px solid rgba(143,244,255,.55); border-radius: 50%; }
+  #reticle::before, #reticle::after { content: ""; position: absolute; background: rgba(143,244,255,.7); }
+  #reticle::before { left: -12px; right: -12px; top: 50%; height: 1px; }
+  #reticle::after { top: -12px; bottom: -12px; left: 50%; width: 1px; }
+  #msg { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); text-align: center;
+         font-size: 15px; letter-spacing: .1em; color: #fff3d4; text-shadow: 0 0 14px rgba(255,206,115,.7); transition: opacity .2s; }
+  #warn { position: absolute; right: 26px; bottom: 26px; font-size: 18px; font-weight: 700; color: #ff8a80;
+          letter-spacing: .16em; text-shadow: 0 0 16px rgba(255,90,90,.8); transition: opacity .2s; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Ridge Runner flight game. Fly the courier plane through rings and land on the island runway." tabindex="0"></canvas>
+<div id="overlay"><div class="panel" id="panel"></div></div>
+
+<div id="hud">
+  <div class="readout glass" id="iasBox"><div class="label">AIRSPEED</div><div class="num" id="ias">000</div><div class="unit">KNOTS · IAS</div><div id="vsi">VS +0</div></div>
+  <div class="readout glass" id="altBox"><div class="label">ALTITUDE</div><div class="num" id="alt">000</div><div class="unit">FEET · MSL</div></div>
+  <div class="glass" id="compass"><div class="label" style="font-size:10px;letter-spacing:.24em;color:#7fc4d8">HEADING</div><div id="hdg">000</div><div class="ticks">270 &nbsp; W &nbsp; N &nbsp; E &nbsp; 090</div></div>
+  <div class="glass" id="missionBox"><div class="label" style="font-size:10px;letter-spacing:.24em;color:#7fc4d8">MISSION</div><div id="mission">RING 1 OF 6</div><div id="ringCount">RINGS 1/6</div><div id="viewLabel">CHASE</div></div>
+  <div id="horizon"><div id="horizonDial"></div><div class="cross"></div></div>
+  <div class="glass" id="bars">
+    <div class="barrow"><span>THR</span><div class="track"><div class="fill" id="throttleFill" style="width:62%"></div></div><span id="throttleVal">62%</span></div>
+    <div class="barrow"><span>FUEL</span><div class="track"><div class="fill" id="fuelFill" style="width:100%"></div></div></div>
+  </div>
+  <div id="reticle"></div>
+  <div id="msg"></div>
+  <div id="warn"></div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
